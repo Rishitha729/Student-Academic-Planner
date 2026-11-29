@@ -3,9 +3,10 @@ const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
 const path = require("path");
+const os = require("os");
 require("dotenv").config();
 
-// Validate JWT secret
+// Validate environment variables
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     throw new Error(
         "JWT_SECRET must be set to a private value with at least 32 characters."
@@ -16,10 +17,12 @@ if (!process.env.MONGO_URI) {
     throw new Error("MONGO_URI must be configured.");
 }
 
+// Middleware and services
 const { requireAuth } = require("./middleware/auth");
 const apiRateLimit = require("./middleware/rateLimit");
-const { redis } = require("./services/redisService");
+const { redis, connectRedis } = require("./services/redisService");
 
+// Routes
 const authRoutes = require("./routes/authRoutes");
 const subjectRoutes = require("./routes/subjectRoutes");
 const assignmentRoutes = require("./routes/assignmentRoutes");
@@ -32,6 +35,7 @@ const app = express();
 
 const serviceName = process.env.SERVICE_NAME || "all";
 
+// Metrics
 const httpMetrics = {
     requests: new Map(),
     durations: new Map()
@@ -53,7 +57,7 @@ if (serviceName !== "all" && !serviceRoutes[serviceName]) {
     throw new Error(`Unknown SERVICE_NAME: ${serviceName}`);
 }
 
-// MongoDB connection reuse for serverless instances
+// Reuse MongoDB connection across serverless requests
 let dbConnectionPromise = null;
 
 mongoose.connection.on("disconnected", () => {
@@ -162,7 +166,7 @@ app.get("/health", (req, res) => {
     res.json({
         status: "OK",
         service: serviceName,
-        instance: process.env.HOSTNAME || require("os").hostname(),
+        instance: process.env.HOSTNAME || os.hostname(),
         cache: redis.isReady ? "connected" : "disconnected",
         database: mongoose.connection.readyState === 1
             ? "connected"
@@ -298,3 +302,28 @@ app.use((error, req, res, next) => {
 // Export Express app for Vercel
 module.exports = app;
 
+// Start a normal HTTP server for local development and Docker.
+// Vercel imports the app and manages the server itself.
+if (!process.env.VERCEL) {
+    const PORT = process.env.PORT || 5000;
+
+    (async () => {
+        await connectDatabase();
+
+        try {
+            await connectRedis();
+        } catch (error) {
+            console.warn(
+                "Redis unavailable. Continuing without Redis:",
+                error.message
+            );
+        }
+
+        app.listen(PORT, () => {
+            console.log(`Server running on port ${PORT}`);
+        });
+    })().catch((error) => {
+        console.error("Server startup failed:", error);
+        process.exit(1);
+    });
+}
