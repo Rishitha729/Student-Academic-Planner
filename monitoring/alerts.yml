@@ -1,0 +1,29 @@
+groups:
+  - name: planner-service-alerts
+    rules:
+      - alert: PlannerServiceUnavailable
+        expr: up{job="planner-services"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "A planner microservice is unavailable"
+          description: "Prometheus cannot scrape {{ $labels.instance }} ({{ $labels.service }})."
+
+      - alert: PlannerHighServerErrorRate
+        expr: sum by (service) (rate(planner_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum by (service) (rate(planner_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated server errors in {{ $labels.service }}"
+          description: "More than 5% of observed requests returned server errors for five minutes."
+
+      - alert: PlannerSlowRequests
+        expr: histogram_quantile(0.95, sum by (le, service) (rate(planner_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow requests in {{ $labels.service }}"
+          description: "The 95th percentile request duration exceeded one second for five minutes."

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Studyspace Focus Blocker",
+  "version": "1.0.0",
+  "description": "Blocks the websites you choose while your Studyspace focus timer is running.",
+  "permissions": ["declarativeNetRequest", "storage", "alarms"],
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:5173/*", "http://127.0.0.1:5173/*"],
+      "js": ["focus-bridge.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
+  }
+}

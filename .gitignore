@@ -1,0 +1,17 @@
+# Dependencies and build output
+**/node_modules/
+Frontend/dist/
+coverage/
+
+# Local configuration and secrets
+backend/.env
+Frontend/.env
+Frontend/.env.local
+backups/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
